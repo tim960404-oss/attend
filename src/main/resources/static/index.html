@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>學生出缺勤記錄系統</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    font-family: -apple-system, "PingFang TC", "Microsoft JhengHei", sans-serif;
+    background: #f4f6f8;
+    margin: 0;
+    padding: 20px;
+  }
+  .container { max-width: 520px; margin: 0 auto; }
+  h1 { text-align: center; color: #2c3e50; font-size: 22px; }
+  .card {
+    background: #fff;
+    border-radius: 10px;
+    padding: 16px;
+    margin-bottom: 16px;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.08);
+  }
+  label { display: block; margin: 8px 0 4px; font-size: 14px; color: #555; }
+  input, select {
+    width: 100%;
+    padding: 10px;
+    border-radius: 6px;
+    border: 1px solid #ccc;
+    font-size: 15px;
+  }
+  button {
+    width: 100%;
+    padding: 12px;
+    margin-top: 14px;
+    border: none;
+    border-radius: 6px;
+    background: #3498db;
+    color: #fff;
+    font-size: 15px;
+    font-weight: bold;
+    cursor: pointer;
+  }
+  button:active { opacity: 0.8; }
+  .btn-secondary { background: #2ecc71; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { border-bottom: 1px solid #eee; padding: 6px; text-align: left; }
+  th { color: #888; }
+
+  .result-box {
+    margin-top: 12px;
+    padding: 12px;
+    border-radius: 8px;
+    background: #ecf6ff;
+    font-size: 14px;
+  }
+  .risk-high { color: #e74c3c; font-weight: bold; }
+  .risk-normal { color: #27ae60; font-weight: bold; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>📋 學生出缺勤記錄系統</h1>
+
+  <!-- 新增記錄 -->
+  <div class="card">
+    <h3 style="margin-top:0">新增記錄</h3>
+    <label>學生姓名</label>
+    <input id="name" placeholder="例如：小明">
+    <label>日期</label>
+    <input id="date" type="date">
+    <label>狀態</label>
+    <select id="status">
+      <option value="出席">出席</option>
+      <option value="缺席">缺席</option>
+      <option value="遲到">遲到</option>
+    </select>
+    <button onclick="addRecord()">送出</button>
+  </div>
+
+  <!-- 缺席率分析 -->
+  <div class="card">
+    <h3 style="margin-top:0">缺席率分析 (DM/ML)</h3>
+    <label>學生姓名</label>
+    <input id="analyzeName" placeholder="輸入要分析的學生姓名">
+    <button class="btn-secondary" onclick="analyze()">分析</button>
+    <div id="analysisResult"></div>
+  </div>
+
+  <!-- 全部記錄 -->
+  <div class="card">
+    <h3 style="margin-top:0">全部記錄</h3>
+    <table>
+      <thead>
+        <tr><th>姓名</th><th>日期</th><th>狀態</th></tr>
+      </thead>
+      <tbody id="recordsBody"></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+const API = '/api/attendance';
+
+async function addRecord() {
+  const name = document.getElementById('name').value.trim();
+  const date = document.getElementById('date').value;
+  const status = document.getElementById('status').value;
+
+  if (!name || !date) {
+    alert('請輸入姓名與日期');
+    return;
+  }
+
+  const res = await fetch(API, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name, date, status })
+  });
+
+  if (!res.ok) {
+    alert('新增失敗');
+    return;
+  }
+
+  document.getElementById('name').value = '';
+  document.getElementById('date').value = '';
+  loadRecords();
+}
+
+async function loadRecords() {
+  const res = await fetch(API);
+  const records = await res.json();
+  const body = document.getElementById('recordsBody');
+  body.innerHTML = records.map(r =>
+    `<tr><td>${r.name}</td><td>${r.date}</td><td>${r.status}</td></tr>`
+  ).join('');
+}
+
+async function analyze() {
+  const name = document.getElementById('analyzeName').value.trim();
+  if (!name) {
+    alert('請輸入姓名');
+    return;
+  }
+
+  const res = await fetch(`${API}/${encodeURIComponent(name)}/analysis`);
+  if (!res.ok) {
+    alert('分析失敗');
+    return;
+  }
+  const data = await res.json();
+
+  const riskClass = data.riskLevel === '高風險' ? 'risk-high' : 'risk-normal';
+  const ratePercent = (data.absentRate * 100).toFixed(1);
+
+  document.getElementById('analysisResult').innerHTML = `
+    <div class="result-box">
+      <div>學生：${data.name}</div>
+      <div>總記錄數：${data.totalRecords}</div>
+      <div>缺席次數：${data.absentCount}</div>
+      <div>缺席率：${ratePercent}%</div>
+      <div>風險分類：<span class="${riskClass}">${data.riskLevel}</span></div>
+      <div style="margin-top:8px;padding-top:8px;border-top:1px solid #ddd;">
+        🤖 AI建議：${data.aiAdvice || '(載入中...)'}
+      </div>
+    </div>
+  `;
+}
+
+loadRecords();
+</script>
+</body>
+</html>

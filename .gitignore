@@ -1,0 +1,4 @@
+target/
+attendance.db
+.DS_Store
+*.class
